@@ -593,6 +593,9 @@ func (s *Server) ingestEvents(events []model.Event) (int, int) {
 			continue
 		}
 		inserted++
+		if isBaselineEvent(&ev) {
+			continue
+		}
 		for _, m := range s.engine.Match(&ev) {
 			a := model.Alert{
 				Time:        ev.Time,
@@ -619,6 +622,23 @@ func (s *Server) ingestEvents(events []model.Event) (int, int) {
 		}
 	}
 	return inserted, alerts
+}
+
+// isBaselineEvent melaporkan event hasil pemindaian awal (proses/autorun yang
+// sudah ada sebelum agen mulai). Event ini tetap disimpan untuk pencarian dan
+// audit, tetapi tidak dievaluasi aturan agar setiap restart atau login Windows
+// tidak memicu alert ganda untuk proses/entri yang sama.
+func isBaselineEvent(ev *model.Event) bool {
+	for _, section := range []string{"process", "autorun"} {
+		m, ok := ev.Data[section].(map[string]any)
+		if !ok {
+			continue
+		}
+		if initial, ok := m["initial"].(bool); ok && initial {
+			return true
+		}
+	}
+	return false
 }
 
 func eventProcessName(ev *model.Event) string {

@@ -30,7 +30,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const version = "0.1.1"
+const version = "0.1.2"
 
 const usageText = `Kawal v` + version + ` — Security Monitor untuk Windows
 
@@ -40,6 +40,7 @@ Pemakaian:
   kawal agent [opsi]             Jalankan agen dan kirim telemetri ke server
   kawal simulate [id]            Jalankan simulasi serangan jinak lewat server lokal
   kawal rules check [folder]     Validasi aturan YAML kustom
+  kawal autostart [aksi]         Mulai otomatis saat login: status|enable|disable
   kawal version                  Tampilkan versi
   kawal help                     Tampilkan bantuan ini
 
@@ -54,6 +55,7 @@ Contoh:
   kawal --no-open --listen 127.0.0.1:9000
   kawal simulate encoded-powershell
   kawal agent --server http://192.168.1.10:8787
+  kawal autostart enable         # daftarkan agar mulai otomatis saat login Windows
 `
 
 func main() {
@@ -138,6 +140,8 @@ func realMain(rawArgs []string) int {
 		return runSimulateCLI(*serverFlag, posArg(0))
 	case "rules", "aturan":
 		return runRulesCLI(dataDir, posArg(0), posArg(1))
+	case "autostart", "mulai-otomatis":
+		return runAutostartCLI(posArg(0))
 	default:
 		fmt.Fprintf(os.Stderr, "Perintah tidak dikenal: %s\n\n", cmd)
 		fmt.Print(usageText)

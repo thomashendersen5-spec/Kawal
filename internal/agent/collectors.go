@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thomashendersen5-spec/kawal/internal/autostart"
 	"github.com/thomashendersen5-spec/kawal/internal/model"
 )
 
@@ -370,6 +371,10 @@ func splitAutorunID(id string) (location, name string) {
 func (a *Agent) autorunLoop(ctx context.Context) {
 	prev := map[string]string{}
 	first := true
+	// Entri autostart milik Kawal sendiri (kawal autostart enable) tetap
+	// ditampilkan di daftar autorun, tetapi tidak dianggap ancaman dan tidak
+	// menghasilkan event/alert baru.
+	selfExe, _ := autostart.Executable()
 	scan := func() {
 		items, err := collectAutoruns()
 		if err != nil {
@@ -385,6 +390,9 @@ func (a *Agent) autorunLoop(ctx context.Context) {
 			au.UpdatedAt = now
 			list = append(list, au)
 			cur[au.ID] = au.Command
+			if autostart.IsOwnAutorun(selfExe, au.Location, au.Name, au.Command) {
+				continue
+			}
 			oldCmd, existed := prev[au.ID]
 			if !first && existed && oldCmd == au.Command {
 				continue
@@ -416,6 +424,9 @@ func (a *Agent) autorunLoop(ctx context.Context) {
 					continue
 				}
 				loc, name := splitAutorunID(id)
+				if autostart.IsOwnAutorun(selfExe, loc, name, cmd) {
+					continue
+				}
 				events = append(events, model.Event{
 					Type:    "autorun_removed",
 					Source:  "autorun",

@@ -9,9 +9,9 @@ Kawal dirancang sebagai proyek belajar dan portofolio blue team: cukup kecil unt
 ![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4?logo=windows&logoColor=white)
 ![Lisensi](https://img.shields.io/badge/lisensi-MIT-3DA639)
-![Versi](https://img.shields.io/badge/versi-0.1.1-f5a524)
+![Versi](https://img.shields.io/badge/versi-0.1.2-f5a524)
 
-> **Catatan:** Kawal v0.1.1 adalah proyek edukasi/portofolio, **bukan pengganti antivirus atau EDR komersial**. Baca [Keterbatasan](#keterbatasan) sebelum memakainya di luar komputer latihan.
+> **Catatan:** Kawal v0.1.2 adalah proyek edukasi/portofolio, **bukan pengganti antivirus atau EDR komersial**. Baca [Keterbatasan](#keterbatasan) sebelum memakainya di luar komputer latihan.
 
 ---
 
@@ -22,6 +22,7 @@ Kawal dirancang sebagai proyek belajar dan portofolio blue team: cukup kecil unt
 - [Arsitektur](#arsitektur)
 - [Instalasi & build](#instalasi--build)
 - [Mode pemakaian & CLI](#mode-pemakaian--cli)
+- [Mulai otomatis saat login](#mulai-otomatis-saat-login)
 - [Cara cepat mencoba](#cara-cepat-mencoba)
 - [Telemetri yang dikumpulkan](#telemetri-yang-dikumpulkan)
 - [Aturan deteksi YAML](#aturan-deteksi-yaml)
@@ -55,6 +56,7 @@ Kawal dirancang sebagai proyek belajar dan portofolio blue team: cukup kecil unt
 - **7 simulasi serangan jinak** — memicu rantai deteksi secara nyata lalu membersihkan artefaknya sendiri; hasilnya ditandai `Simulasi`.
 - **Dasbor SPA gelap** — aset tertanam di biner (`//go:embed`), tanpa dependensi CDN atau framework; semua teks antarmuka dalam bahasa Indonesia.
 - **Tiga mode dalam satu biner** — all-in-one (`run`), server saja, atau agen yang mengirim ke server lain.
+- **Mulai otomatis saat login Windows** — satu perintah (`kawal autostart enable`) mendaftarkan Kawal di `HKCU\...\Run` tanpa hak admin; entri autostart milik Kawal sendiri tidak dianggap ancaman.
 
 ## Tangkapan layar
 
@@ -122,6 +124,7 @@ kawal agent [opsi]             Jalankan agen dan kirim telemetri ke server
 kawal simulate [id]            Jalankan simulasi serangan jinak lewat server lokal
 kawal rules check [folder]     Validasi aturan YAML kustom
 kawal rules list [folder]      Validasi + tampilkan daftar aturan
+kawal autostart [status|enable|disable]  Mulai otomatis saat login Windows
 kawal version                  Tampilkan versi
 kawal help                     Tampilkan bantuan
 ```
@@ -154,6 +157,9 @@ Contoh:
 
 # 5) Memeriksa aturan kustom tanpa menjalankan server
 .\kawal.exe rules check .\examples\rules
+
+# 6) Mendaftarkan Kawal agar mulai otomatis saat login Windows
+.\kawal.exe autostart enable
 ```
 
 > **Penting:** mode `server` tidak menyediakan autentikasi maupun TLS. Jalankan hanya di localhost atau jaringan tepercaya; lihat [Keamanan & privasi](#keamanan--privasi).
@@ -162,15 +168,34 @@ Contoh:
 >
 > Menjalankan `kawal.exe` lagi saat server masih aktif tidak gagal: Kawal mendeteksi server yang sudah berjalan lewat `/api/health` lalu membuka dasbor yang ada (tanpa menjalankan instance kedua).
 
+## Mulai otomatis saat login
+
+Kawal dapat mendaftarkan dirinya agar otomatis berjalan setiap kali Anda login ke Windows — tanpa hak administrator, karena entri disimpan di registry pengguna saat ini (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, nilai `Kawal`).
+
+```powershell
+.\kawal.exe autostart enable    # daftarkan (atau perbarui path bila kawal.exe dipindah)
+.\kawal.exe autostart status    # cek status & perintah yang terdaftar
+.\kawal.exe autostart disable   # hapus dari startup Windows
+```
+
+Perilaku setelah `autostart enable`:
+
+- Saat login, Windows menjalankan `"<path>\kawal.exe" --no-open` — server, agen, dan dasbor langsung aktif di `http://127.0.0.1:8787` (sesuai `listen` di `config.json`), **tanpa membuka peramban otomatis**. Jendela terminal Kawal akan muncul; biarkan terbuka atau minimalkan.
+- Buka `http://127.0.0.1:8787` di peramban kapan pun setelah login. Kalau ingin peramban ikut terbuka otomatis saat login, hapus argumen `--no-open` dari nilai registry tersebut.
+- Jika `kawal.exe` dipindahkan, jalankan `autostart enable` lagi dari lokasi baru; `autostart status` akan menandai entri yang menunjuk program lain.
+- Entri autostart milik Kawal sendiri tetap terlihat di halaman **Autorun**, tetapi tidak menghasilkan event baru maupun alert `Entri autorun baru ditambahkan` — agen mengenali nilai `Run\Kawal` yang menjalankan `kawal.exe` yang sama.
+- `autostart disable` hanya menghapus pendaftaran; instance yang sedang berjalan tetap berjalan sampai jendela terminalnya ditutup atau `Ctrl+C`.
+- Pendaftaran ini berlaku per pengguna dan berjalan setelah login. Kawal bukan Windows Service, jadi tidak berjalan sebelum ada pengguna yang login.
+
 ## Cara cepat mencoba
 
-1. Jalankan `.\kawal.exe`. Dasbor terbuka di `http://127.0.0.1:8787`; dalam beberapa detik kolektor mengirim snapshot dan alert awal (mis. entri autorun atau proses dari folder Temp).
+1. Jalankan `.\kawal.exe`. Dasbor terbuka di `http://127.0.0.1:8787`; dalam beberapa detik kolektor mengirim snapshot dan event awal (proses/autorun yang sudah berjalan dicatat sebagai baseline tanpa memicu alert ganda).
 2. Buka halaman **Simulasi**, lalu jalankan skenario satu per satu (tunggu ±5 detik di antaranya).
 3. Buka **Alert** dan **Insiden**: alert simulasi bertanda `Simulasi` dan membentuk insiden simulasi tersendiri, terpisah dari temuan nyata.
 4. Coba ubah status alert, tulis catatan analis, lalu buka **Kronologi insiden** untuk melihat timeline-nya.
 5. Buka **Pencarian IOC** dan cari `powershell`, `127.0.0.1`, atau path seperti `C:\Windows\System32`.
 6. Klik **Ekspor laporan** di kanan atas, lalu **Cetak / Simpan sebagai PDF**.
-7. Jika jendela terminal ditutup, dasbor menampilkan layar **Server Kawal tidak berjalan**. Jalankan `.\\kawal.exe` lagi dari terminal — halaman tersambung kembali otomatis tanpa perlu dimuat ulang manual.
+7. Jika jendela terminal ditutup, dasbor menampilkan layar **Server Kawal tidak berjalan**. Jalankan `.\kawal.exe` lagi dari terminal — halaman tersambung kembali otomatis tanpa perlu dimuat ulang manual.
 
 ## Telemetri yang dikumpulkan
 
@@ -410,6 +435,9 @@ go test ./...                             # unit test aturan & store lulus
 ```
 
 - Unit test `cmd/kawal` mencakup pembentukan URL lokal dari alamat listen (`:8787`, `0.0.0.0:9000`, `[::]:9000`), deteksi server Kawal yang sudah berjalan lewat `/api/health` (JSON Kawal vs respons lain vs port tertutup), dan pemakaian ulang instance yang ada saat alamat sudah terpakai.
+- Unit test `internal/autostart` mencakup pembentukan perintah Run berkutip (`"<path>" --no-open`), parsing path dari baris perintah (berkutip, tanpa kutip, mengandung spasi), pencocokan path secara case-insensitive, pengenalan entri autostart milik Kawal sendiri (`IsOwnAutorun`), serta siklus enable → status → disable pada subkunci registry uji sementara (tidak menyentuh kunci Run asli).
+- **Uji autostart (v0.1.2):** `kawal.exe autostart enable` menulis `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Kawal`; agen tidak memunculkan alert/event `autorun_added` untuk entri tersebut, sementara entri itu tetap muncul di `/api/autoruns`; menjalankan perintah Run dari direktori kerja lain (seperti saat logon) berhasil menyalakan server di port default; `autostart status` melaporkan aktif, dan `autostart disable` menghapus nilainya.
+- **Baseline tanpa alert ganda (v0.1.2):** event `process_start`/`autorun_added` dengan `initial:true` dari pemindaian awal tetap disimpan (dapat dicari di halaman Peristiwa/IOC) tetapi tidak dievaluasi aturan; restart server tidak lagi menggandakan alert untuk proses/entri yang sudah ada. Diuji dengan unit test `isBaselineEvent` dan perbandingan jumlah alert sebelum/sesudah restart.
 - Unit test `internal/rules` mencakup pemuatan 15 aturan bawaan, pencocokan PowerShell terenkode, `logsource.event_type`, penimpaan aturan berdasarkan `id`, modifier `contains|all`/`re`, logika boolean `and`/`or`/`not`, penolakan aturan tidak valid, dan perataan field bertitik.
 - Unit test `internal/store` mencakup aturan korelasi (PID, nama proses, jendela 60 detik, jendela 10 menit, pemisahan `simulated` dan host), transisi status alert beserta hitungannya, serta pencarian path Windows ber-escape.
 - **Uji ketahanan koneksi (v0.1.1):** dengan server dimatikan di tengah sesi, dasbor menampilkan layar "Server Kawal tidak berjalan" (bukan error per halaman), memperbarui status sidebar/topbar menjadi "Server terputus"/"Tidak terhubung", dan otomatis kembali ke halaman aktif saat `/api/health` berhasil lagi; navigasi sidebar saat luring tetap memperbarui judul halaman. Diuji di Edge headless memakai proksi uji yang memutus koneksi `/api/*`. Juga diuji: menjalankan `kawal.exe` kedua kali saat server aktif mendeteksi instance yang ada dan keluar dengan kode 0; bila port dipakai program lain, Kawal tetap gagal dengan pesan jelas.
@@ -420,13 +448,15 @@ go test ./...                             # unit test aturan & store lulus
 
 ```text
 Kawal/
-├─ cmd/kawal/main.go            # CLI: run, server, agent, simulate, rules, version
+├─ cmd/kawal/main.go            # CLI: run, server, agent, simulate, rules, autostart, version
+├─ cmd/kawal/autostart.go       # perintah autostart status/enable/disable
 ├─ internal/
 │  ├─ agent/
 │  │  ├─ agent.go               # antrean event, pengiriman batch, snapshot, penanda simulasi
 │  │  ├─ collectors.go          # kolektor proses, jaringan, autorun, FIM
 │  │  ├─ winapi_windows.go      # Toolhelp32, NtQueryInformationProcess, GetExtendedTcpTable, registry
 │  │  └─ simulate.go            # 7 skenario simulasi jinak
+│  ├─ autostart/autostart.go    # pendaftaran HKCU Run + pengenalan entri milik Kawal
 │  ├─ model/model.go            # tipe data JSON + config.json
 │  ├─ rules/
 │  │  ├─ engine.go              # parser & evaluator aturan YAML + embed aturan bawaan
