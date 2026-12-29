@@ -33,6 +33,7 @@
     activity: svg('<path d="M3 12h4l2.5-7 4.5 14 2.5-7H21"/>'),
     chevron: svg('<path d="M9 6l6 6-6 6"/>'),
     shieldAlert: svg('<path d="M12 3l7 3v5c0 4.5-2.9 8.2-7 10-4.1-1.8-7-5.5-7-10V6l7-3z"/><path d="M12 8v4"/><path d="M12 15.5h.01"/>'),
+    refresh: svg('<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 5v6h-6"/>', 'ico'),
   };
 
   const state = {
@@ -41,6 +42,9 @@
     timers: [],
     pendingAlert: null,
     health: null,
+    offline: false,
+    offlineAttempts: 0,
+    offlineTimer: null,
     overview: null,
     alerts: { status: 'all', severity: '', q: '', limit: 25, offset: 0, total: 0, items: [] },
     events: { type: '', q: '', limit: 60, total: 0, items: [], expanded: new Set() },
@@ -125,7 +129,13 @@
     }
     o.headers.Accept = 'application/json';
     let res;
-    try { res = await fetch(path, o); } catch (e) { throw new Error('Tidak dapat terhubung ke server Kawal'); }
+    try { res = await fetch(path, o); }
+    catch (e) {
+      const err = new Error('Tidak dapat terhubung ke server Kawal');
+      err.network = true;
+      markOffline();
+      throw err;
+    }
     let data = null;
     const txt = await res.text();
     if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
@@ -162,32 +172,139 @@
     const el = $('#last-updated');
     if (el) el.textContent = `Diperbarui ${lastUpdated}`;
   }
+  function applyHealth(h) {
+    state.health = h;
+    if (!h) return;
+    const badge = $('#badge-alerts');
+    if (badge) {
+      if (h.open_alerts > 0) { badge.hidden = false; badge.textContent = h.open_alerts > 99 ? '99+' : String(h.open_alerts); }
+      else badge.hidden = true;
+    }
+    updateAgentState(h.host, h.agent_connected, h.version);
+    const live = $('#live-chip');
+    if (live) live.classList.toggle('stale', !h.agent_connected);
+    const lu = $('#last-updated');
+    if (lu) {
+      if (!h.agent_connected) lu.textContent = 'Menunggu agen…';
+      else if (!lastUpdated || /Menunggu|Memuat|Tidak dapat|Tidak terhubung/.test(lu.textContent)) lu.textContent = 'Agen aktif';
+    }
+  }
   async function refreshHealth() {
     try {
       const h = await api('/api/health');
-      state.health = h;
-      const badge = $('#badge-alerts');
-      if (badge) {
-        if (h.open_alerts > 0) { badge.hidden = false; badge.textContent = h.open_alerts > 99 ? '99+' : String(h.open_alerts); }
-        else badge.hidden = true;
-      }
-      updateAgentState(h.host, h.agent_connected, h.version);
-      const live = $('#live-chip');
-      if (live) live.classList.toggle('stale', !h.agent_connected);
-      const lu = $('#last-updated');
-      if (lu) {
-        if (!h.agent_connected) lu.textContent = 'Menunggu agen…';
-        else if (!lastUpdated || /Menunggu|Memuat|Tidak dapat/.test(lu.textContent)) lu.textContent = 'Agen aktif';
-      }
+      if (state.offline) { reconnect(h); return; }
+      applyHealth(h);
     } catch (e) {
-      const el = $('#agent-state');
-      if (el) { el.classList.remove('online'); el.classList.add('offline'); }
-      const lbl = $('#agent-label');
-      if (lbl) lbl.textContent = 'Server terputus';
-      const lu = $('#last-updated');
-      if (lu) lu.textContent = 'Tidak terhubung';
-      const live = $('#live-chip');
-      if (live) live.classList.add('stale');
+      markOffline();
+    }
+  }
+
+  // ---------- server terputus & sambung ulang otomatis ----------
+  function serverBase() {
+    return /^https?:$/.test(location.protocol) ? location.origin : 'http://127.0.0.1:8787';
+  }
+  function reconnectCommand() {
+    const customPort = location.port && location.port !== '8787' && location.hostname;
+    return customPort ? `.\\kawal.exe --listen ${location.host}` : '.\\kawal.exe';
+  }
+  function setOfflineChrome() {
+    const el = $('#agent-state');
+    if (el) { el.classList.remove('online'); el.classList.add('offline'); }
+    const lbl = $('#agent-label');
+    if (lbl) lbl.textContent = 'Server terputus';
+    const lu = $('#last-updated');
+    if (lu) lu.textContent = 'Tidak terhubung';
+    const live = $('#live-chip');
+    if (live) live.classList.add('stale');
+    const host = $('#agent-host');
+    const curHost = host ? host.textContent.trim() : '';
+    if (host && (!curHost || curHost === '-' || curHost === '—')) {
+      host.textContent = serverBase().replace(/^https?:\/\//, '');
+    }
+  }
+  function offlineHTML() {
+    const base = serverBase();
+    return `<section class="offline-card" id="offline-card" role="alert" aria-live="polite">
+      <div class="offline-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/><path d="M15 7.5h2M15 16.5h2"/></svg>
+      </div>
+      <span class="offline-kicker">Koneksi terputus</span>
+      <h2>Server Kawal tidak berjalan</h2>
+      <p class="offline-lead">Dasbor ini masih terbuka di peramban, tetapi server di <code class="mono">${esc(base)}</code> tidak dapat dihubungi. Menutup jendela terminal atau menghentikan proses <code class="mono">kawal.exe</code> akan mematikan server.</p>
+      <div class="offline-cmd">
+        <div class="offline-cmd-label">Jalankan kembali Kawal dari folder aplikasi:</div>
+        <code>${esc(reconnectCommand())}</code>
+      </div>
+      <div class="offline-actions">
+        <button class="btn primary" id="offline-retry" type="button">${ICON.refresh}<span>Hubungkan ulang sekarang</span></button>
+      </div>
+      <div class="offline-status" id="offline-status" aria-live="polite"><span class="offline-spin" aria-hidden="true"></span><span id="offline-status-text">Mencoba menyambung ulang otomatis…</span></div>
+      <p class="offline-note">Halaman ini akan tersambung kembali sendiri begitu server aktif. Data Anda tetap tersimpan di <code class="mono">%LOCALAPPDATA%\\Kawal\\kawal.db</code> dan tidak ada yang hilang. Jika Kawal dijalankan di port lain, buka alamat port tersebut di tab baru.</p>
+    </section>`;
+  }
+  function renderOffline() {
+    view.innerHTML = offlineHTML();
+    const btn = $('#offline-retry');
+    if (btn) btn.addEventListener('click', () => {
+      if (state.offlineTimer) { clearTimeout(state.offlineTimer); state.offlineTimer = null; }
+      btn.disabled = true;
+      btn.innerHTML = '<span>Menghubungkan…</span>';
+      const st = $('#offline-status-text');
+      if (st) st.textContent = 'Menghubungkan ke server…';
+      probeServer(true);
+    });
+  }
+  function setRetryIdle() {
+    const btn = $('#offline-retry');
+    if (!btn) return;
+    btn.disabled = false;
+    btn.innerHTML = `${ICON.refresh}<span>Hubungkan ulang sekarang</span>`;
+  }
+  function scheduleProbe(delay) {
+    if (state.offlineTimer) clearTimeout(state.offlineTimer);
+    state.offlineTimer = setTimeout(() => probeServer(false), delay);
+  }
+  async function probeServer(manual) {
+    if (state.offlineTimer) { clearTimeout(state.offlineTimer); state.offlineTimer = null; }
+    if (!state.offline) return;
+    state.offlineAttempts++;
+    const st = $('#offline-status-text');
+    if (st && !manual) st.textContent = `Mencoba menyambung ulang otomatis… percobaan ${state.offlineAttempts}`;
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store', headers: { Accept: 'application/json' } });
+      let h = null;
+      if (res.ok) { try { h = await res.json(); } catch (e) { h = null; } }
+      if (!res.ok || !h) throw new Error('health');
+      if (!state.offline) return;
+      reconnect(h);
+    } catch (e) {
+      if (!state.offline) return;
+      if (manual) {
+        setRetryIdle();
+        if (st) st.textContent = `Belum tersambung — mencoba lagi otomatis… percobaan ${state.offlineAttempts}`;
+      }
+      scheduleProbe(manual ? 1800 : 2200);
+    }
+  }
+  function reconnect(h) {
+    state.offline = false;
+    state.offlineAttempts = 0;
+    if (state.offlineTimer) { clearTimeout(state.offlineTimer); state.offlineTimer = null; }
+    applyHealth(h);
+    toast('Tersambung kembali', 'Server Kawal aktif di ' + serverBase() + '.', 'success');
+    route();
+  }
+  function markOffline() {
+    const first = !state.offline;
+    state.offline = true;
+    if (first) state.offlineAttempts = 0;
+    setOfflineChrome();
+    if (first) {
+      closeDrawer(true);
+      renderOffline();
+      scheduleProbe(2200);
+    } else if (!$('#offline-card')) {
+      renderOffline();
     }
   }
 
@@ -221,6 +338,7 @@
     $('#page-sub').textContent = meta.sub;
     document.title = `${meta.title} · Kawal`;
     window.scrollTo(0, 0);
+    if (state.offline) { renderOffline(); return; }
     view.innerHTML = '<div class="boot"><p>Memuat…</p></div>';
     meta.init(token);
   }

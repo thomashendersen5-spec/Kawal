@@ -30,7 +30,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const version = "0.1.0"
+const version = "0.1.1"
 
 const usageText = `Kawal v` + version + ` — Security Monitor untuk Windows
 
@@ -182,17 +182,59 @@ func loadConfig(dataDir, listenFlag, serverFlag string, applyListen bool) (model
 	return cfg, nil
 }
 
-// baseURLFromListener mengubah alamat listener menjadi URL yang bisa diakses lokal.
-func baseURLFromListener(addr net.Addr) string {
-	host, port, err := net.SplitHostPort(addr.String())
+// baseURLFromAddr mengubah alamat listen (mis. ":8787") menjadi URL lokal.
+func baseURLFromAddr(addr string) string {
+	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		return "http://" + addr.String()
+		return "http://" + addr
 	}
 	switch host {
 	case "", "0.0.0.0", "::", "[::]":
 		host = "127.0.0.1"
 	}
 	return "http://" + net.JoinHostPort(host, port)
+}
+
+// baseURLFromListener mengubah alamat listener menjadi URL yang bisa diakses lokal.
+func baseURLFromListener(addr net.Addr) string {
+	return baseURLFromAddr(addr.String())
+}
+
+// probeKawal memeriksa apakah sudah ada server Kawal yang aktif di baseURL.
+// Mengembalikan versi server bila ada, atau false bila alamat itu bukan Kawal.
+func probeKawal(baseURL string) (string, bool) {
+	client := &http.Client{Timeout: 900 * time.Millisecond}
+	resp, err := client.Get(baseURL + "/api/health")
+	if err != nil {
+		return "", false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", false
+	}
+	var h struct {
+		Status  string `json:"status"`
+		Version string `json:"version"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&h); err != nil || h.Status != "ok" {
+		return "", false
+	}
+	return h.Version, true
+}
+
+// handleListenError dipakai bila port sudah terpakai. Jika yang menempati
+// alamat itu adalah server Kawal, instance yang sudah berjalan dipakai ulang
+// (dasbor dibuka bila diizinkan) sehingga klik ganda kawal.exe tidak gagal.
+func handleListenError(cfg model.Config, err error, noOpen bool) int {
+	probeURL := baseURLFromAddr(cfg.Listen)
+	if ver, ok := probeKawal(probeURL); ok {
+		log.Printf("Kawal v%s sudah berjalan di %s", ver, probeURL)
+		log.Printf("membuka dasbor yang sudah ada (tidak menjalankan instance kedua)")
+		openIfNeeded(probeURL, cfg.AutoOpen, noOpen)
+		return 0
+	}
+	log.Printf("gagal membuka alamat %s: %v", cfg.Listen, err)
+	return 1
 }
 
 func openBrowser(url string) {
@@ -274,8 +316,7 @@ func runAllInOne(dataDir, listenFlag string, noOpen bool) int {
 
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
-		log.Printf("gagal membuka alamat %s: %v", cfg.Listen, err)
-		return 1
+		return handleListenError(cfg, err, noOpen)
 	}
 	baseURL := baseURLFromListener(ln.Addr())
 
@@ -356,8 +397,7 @@ func runServerOnly(dataDir, listenFlag string, noOpen bool) int {
 
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
-		log.Printf("gagal membuka alamat %s: %v", cfg.Listen, err)
-		return 1
+		return handleListenError(cfg, err, noOpen)
 	}
 	baseURL := baseURLFromListener(ln.Addr())
 

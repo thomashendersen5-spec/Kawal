@@ -9,9 +9,9 @@ Kawal dirancang sebagai proyek belajar dan portofolio blue team: cukup kecil unt
 ![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4?logo=windows&logoColor=white)
 ![Lisensi](https://img.shields.io/badge/lisensi-MIT-3DA639)
-![Versi](https://img.shields.io/badge/versi-0.1.0-f5a524)
+![Versi](https://img.shields.io/badge/versi-0.1.1-f5a524)
 
-> **Catatan:** Kawal v0.1.0 adalah proyek edukasi/portofolio, **bukan pengganti antivirus atau EDR komersial**. Baca [Keterbatasan](#keterbatasan) sebelum memakainya di luar komputer latihan.
+> **Catatan:** Kawal v0.1.1 adalah proyek edukasi/portofolio, **bukan pengganti antivirus atau EDR komersial**. Baca [Keterbatasan](#keterbatasan) sebelum memakainya di luar komputer latihan.
 
 ---
 
@@ -67,6 +67,10 @@ Kawal dirancang sebagai proyek belajar dan portofolio blue team: cukup kecil unt
 | ![Pencarian IOC](docs/screenshots/ioc-search.png) | ![Simulasi](docs/screenshots/simulations.png) |
 
 Tangkapan layar lain ada di [`docs/screenshots/`](docs/screenshots): peristiwa mentah, proses, koneksi, autorun, dan [laporan lengkap](docs/screenshots/report.png). Contoh keluaran PDF: [`docs/contoh-laporan.pdf`](docs/contoh-laporan.pdf).
+
+Jika server dihentikan (mis. jendela terminal ditutup) saat dasbor masih terbuka, halaman menampilkan panduan yang jelas, mencoba menyambung ulang otomatis, dan langsung kembali ke halaman aktif begitu `kawal.exe` dijalankan lagi:
+
+![Server Kawal tidak berjalan](docs/screenshots/server-offline.png)
 
 ## Arsitektur
 
@@ -153,6 +157,10 @@ Contoh:
 ```
 
 > **Penting:** mode `server` tidak menyediakan autentikasi maupun TLS. Jalankan hanya di localhost atau jaringan tepercaya; lihat [Keamanan & privasi](#keamanan--privasi).
+>
+> **Jendela terminal harus tetap terbuka.** `kawal.exe` berhenti saat jendela terminal ditutup atau `Ctrl+C` ditekan. Jika server berhenti ketika dasbor masih terbuka di peramban, Kawal menampilkan layar **"Server Kawal tidak berjalan"** beserta perintah untuk menjalankannya kembali; halaman akan tersambung otomatis begitu server aktif kembali.
+>
+> Menjalankan `kawal.exe` lagi saat server masih aktif tidak gagal: Kawal mendeteksi server yang sudah berjalan lewat `/api/health` lalu membuka dasbor yang ada (tanpa menjalankan instance kedua).
 
 ## Cara cepat mencoba
 
@@ -162,6 +170,7 @@ Contoh:
 4. Coba ubah status alert, tulis catatan analis, lalu buka **Kronologi insiden** untuk melihat timeline-nya.
 5. Buka **Pencarian IOC** dan cari `powershell`, `127.0.0.1`, atau path seperti `C:\Windows\System32`.
 6. Klik **Ekspor laporan** di kanan atas, lalu **Cetak / Simpan sebagai PDF**.
+7. Jika jendela terminal ditutup, dasbor menampilkan layar **Server Kawal tidak berjalan**. Jalankan `.\\kawal.exe` lagi dari terminal — halaman tersambung kembali otomatis tanpa perlu dimuat ulang manual.
 
 ## Telemetri yang dikumpulkan
 
@@ -400,8 +409,10 @@ go test ./...                             # unit test aturan & store lulus
 .\kawal.exe rules check .\examples\rules  # 16 aturan valid (15 bawaan + 1 kustom)
 ```
 
+- Unit test `cmd/kawal` mencakup pembentukan URL lokal dari alamat listen (`:8787`, `0.0.0.0:9000`, `[::]:9000`), deteksi server Kawal yang sudah berjalan lewat `/api/health` (JSON Kawal vs respons lain vs port tertutup), dan pemakaian ulang instance yang ada saat alamat sudah terpakai.
 - Unit test `internal/rules` mencakup pemuatan 15 aturan bawaan, pencocokan PowerShell terenkode, `logsource.event_type`, penimpaan aturan berdasarkan `id`, modifier `contains|all`/`re`, logika boolean `and`/`or`/`not`, penolakan aturan tidak valid, dan perataan field bertitik.
 - Unit test `internal/store` mencakup aturan korelasi (PID, nama proses, jendela 60 detik, jendela 10 menit, pemisahan `simulated` dan host), transisi status alert beserta hitungannya, serta pencarian path Windows ber-escape.
+- **Uji ketahanan koneksi (v0.1.1):** dengan server dimatikan di tengah sesi, dasbor menampilkan layar "Server Kawal tidak berjalan" (bukan error per halaman), memperbarui status sidebar/topbar menjadi "Server terputus"/"Tidak terhubung", dan otomatis kembali ke halaman aktif saat `/api/health` berhasil lagi; navigasi sidebar saat luring tetap memperbarui judul halaman. Diuji di Edge headless memakai proksi uji yang memutus koneksi `/api/*`. Juga diuji: menjalankan `kawal.exe` kedua kali saat server aktif mendeteksi instance yang ada dan keluar dengan kode 0; bila port dipakai program lain, Kawal tetap gagal dengan pesan jelas.
 - **Uji integrasi manual v0.1.0 (Windows 11 x64, Go 1.26.5):** ketujuh simulasi dijalankan berurutan; semuanya menghasilkan alert `simulated:true` dan bergabung ke satu insiden simulasi yang terpisah dari insiden nyata; artefak (`KawalLab-*`, `kawal-sim-*`, task/registry/Startup `KawalSim-*`) terverifikasi bersih setelahnya. Juga diverifikasi: status `ack`/`resolved`/`false_positive`/`open` + catatan, pencarian IOC untuk IP/domain/hash/path/kata kunci, muat ulang aturan kustom (termasuk penolakan saat berkas dihapus), `/report` + ekspor PDF, perintah CLI `simulate`/`rules check`/`rules list`, serta 12 halaman dasbor dirender di Edge headless (tangkapan layar di `docs/screenshots/`).
 - Skrip `.\scripts\ci.ps1` (memanggil `.\scripts\build.ps1`) menjalankan `go vet`, `go test`, build biner, dan `kawal rules check examples\rules` — pemeriksaan yang sama dapat dipakai di pipeline CI mana pun.
 
