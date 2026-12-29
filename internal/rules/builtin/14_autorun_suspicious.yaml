@@ -1,0 +1,29 @@
+id: kawal-autorun-suspicious
+title: Entri autorun mencurigakan
+description: Autorun menjalankan interpreter skrip, PowerShell, cmd, LOLBin, URL, atau berkas dari folder Temp/Public.
+severity: high
+mitre: T1547.001
+tactic: Persistence
+tags: [persistence, autorun]
+logsource:
+  event_type: autorun_added
+detection:
+  selection:
+    autorun.command|contains:
+      - powershell
+      - pwsh
+      - wscript
+      - cscript
+      - mshta
+      - cmd.exe /c
+      - cmd /c
+      - rundll32
+      - regsvr32
+      - "http://"
+      - "https://"
+      - "\\temp\\"
+      - "\\users\\public\\"
+      - ".vbs"
+      - ".hta"
+      - ".ps1"
+  condition: selection

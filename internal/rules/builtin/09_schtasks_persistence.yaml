@@ -1,0 +1,25 @@
+id: kawal-schtasks-persistence
+title: Pembuatan Scheduled Task lewat command line
+description: Entri Scheduled Task dibuat lewat schtasks atau cmdlet PowerShell Register-ScheduledTask — salah satu cara persistensi paling umum.
+severity: medium
+mitre: T1053.005
+tactic: Persistence
+tags: [persistence, schtasks]
+logsource:
+  event_type: process_start
+detection:
+  selection_cmd:
+    process.cmdline|contains:
+      - "schtasks /create"
+      - "schtasks.exe /create"
+      - "schtasks /add"
+      - "schtasks.exe /add"
+      - "register-scheduledtask"
+      - "new-scheduledtaskaction"
+  selection_proc:
+    process.name:
+      - schtasks.exe
+      - cmd.exe
+      - powershell.exe
+      - pwsh.exe
+  condition: selection_cmd and selection_proc

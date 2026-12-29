@@ -1,0 +1,24 @@
+id: kawal-startup-file-drop
+title: Berkas skrip atau executable baru di folder Startup
+description: Berkas dengan ekstensi yang bisa dieksekusi muncul di folder Startup Windows — teknik persistensi klasik.
+severity: high
+mitre: T1547.001
+tactic: Persistence
+tags: [persistence, startup, fim]
+logsource:
+  event_type: file_change
+detection:
+  selection_dir:
+    file.dir|contains: "\\start menu\\programs\\startup"
+  selection_action:
+    file.action: created
+  selection_ext:
+    file.ext:
+      - ".bat"
+      - ".cmd"
+      - ".ps1"
+      - ".vbs"
+      - ".js"
+      - ".hta"
+      - ".exe"
+  condition: selection_dir and selection_action and selection_ext

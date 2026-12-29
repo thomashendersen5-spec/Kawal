@@ -1,0 +1,20 @@
+id: kawal-lolbin-rundll32
+title: Rundll32 memuat skrip atau berkas dari lokasi tak biasa
+description: Rundll32 dijalankan dengan URL, javascript/vbscript, atau path dari folder Temp/Public.
+severity: high
+mitre: T1218.011
+tactic: Defense Evasion
+tags: [rundll32, lolbin]
+logsource:
+  event_type: process_start
+detection:
+  selection:
+    process.name: rundll32.exe
+    process.cmdline|contains:
+      - "javascript:"
+      - "vbscript:"
+      - "http://"
+      - "https://"
+      - "\\temp\\"
+      - "\\users\\public\\"
+  condition: selection

@@ -1,0 +1,19 @@
+# Biner hasil build
+/kawal.exe
+/dist/
+*.exe
+*.test
+*.out
+
+# Data lokal saat menjalankan dari folder proyek
+/kawal-data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Editor & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

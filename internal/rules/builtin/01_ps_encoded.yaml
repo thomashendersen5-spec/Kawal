@@ -1,0 +1,21 @@
+id: kawal-ps-encoded
+title: PowerShell dengan argumen terenkode atau tersembunyi
+description: PowerShell dijalankan dengan -EncodedCommand, FromBase64String, atau jendela tersembunyi. Sering dipakai malware untuk menyamarkan perintah.
+severity: high
+mitre: T1059.001
+tactic: Execution
+tags: [powershell, execution]
+logsource:
+  event_type: process_start
+detection:
+  selection:
+    process.name:
+      - powershell.exe
+      - pwsh.exe
+    process.cmdline|contains:
+      - "-enc"
+      - "-encodedcommand"
+      - "frombase64string"
+      - "-w hidden"
+      - "-windowstyle hidden"
+  condition: selection

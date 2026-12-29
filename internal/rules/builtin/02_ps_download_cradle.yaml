@@ -1,0 +1,26 @@
+id: kawal-ps-download-cradle
+title: PowerShell mengunduh lalu mengeksekusi konten dari internet
+description: Pola unduh-dan-eksekusi di memori (download cradle) terdeteksi pada argumen PowerShell.
+severity: critical
+mitre: T1059.001
+tactic: Execution
+tags: [powershell, download, execution]
+logsource:
+  event_type: process_start
+detection:
+  selection_dl:
+    process.name: [powershell.exe, pwsh.exe]
+    process.cmdline|contains:
+      - downloadstring
+      - downloadfile
+      - net.webclient
+      - start-bitstransfer
+  selection_exec:
+    process.cmdline|contains:
+      - iex
+      - invoke-expression
+      - "| iex"
+      - "|iex"
+      - frombase64string
+      - "-enc"
+  condition: selection_dl and selection_exec

@@ -1,0 +1,16 @@
+id: kawal-process-from-temp
+title: Proses dijalankan dari folder Temp atau Public
+description: Berkas yang dieksekusi dari folder sementara (Temp) atau folder Public sering menjadi tanda dropper/loader. Beberapa installer sah juga bisa memicunya.
+severity: high
+mitre: T1204.002
+tactic: Execution
+tags: [execution, temp]
+logsource:
+  event_type: process_start
+detection:
+  selection:
+    process.path|contains:
+      - "\\appdata\\local\\temp\\"
+      - "\\windows\\temp\\"
+      - "\\users\\public\\"
+  condition: selection

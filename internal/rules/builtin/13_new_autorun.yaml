@@ -1,0 +1,13 @@
+id: kawal-new-autorun
+title: Entri autorun baru ditambahkan
+description: Sebuah program menambahkan entri startup baru setelah pemantauan berjalan. Periksa apakah Anda atau aplikasi yang baru dipasang yang melakukannya.
+severity: medium
+mitre: T1547.001
+tactic: Persistence
+tags: [persistence, autorun]
+logsource:
+  event_type: autorun_added
+detection:
+  selection:
+    autorun.initial: false
+  condition: selection

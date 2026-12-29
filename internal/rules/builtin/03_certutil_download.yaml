@@ -1,0 +1,21 @@
+id: kawal-certutil-download
+title: Certutil dipakai untuk mengunduh berkas
+description: Certutil dengan -urlcache/-verifyctl dan URL eksternal sering dipakai menurunkan tool tambahan (LOLBin).
+severity: high
+mitre: T1105
+tactic: Command and Control
+tags: [certutil, lolbin, download]
+logsource:
+  event_type: process_start
+detection:
+  selection_tool:
+    process.name: certutil.exe
+    process.cmdline|contains:
+      - "-urlcache"
+      - "-verifyctl"
+  selection_url:
+    process.cmdline|contains:
+      - "http://"
+      - "https://"
+      - "ftp://"
+  condition: selection_tool and selection_url

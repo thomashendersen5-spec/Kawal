@@ -1,0 +1,24 @@
+id: kawal-registry-run-persistence
+title: Menambah entri autorun lewat command line
+description: Perintah reg add / Set-ItemProperty menulis ke kunci Run/RunOnce Windows — indikasi persistensi.
+severity: high
+mitre: T1547.001
+tactic: Persistence
+tags: [persistence, registry, autorun]
+logsource:
+  event_type: process_start
+detection:
+  selection_run:
+    process.cmdline|contains:
+      - "currentversion\\run"
+      - "currentversion/run"
+      - "currentversion\\runonce"
+      - "currentversion/runonce"
+  selection_cmd:
+    process.cmdline|contains:
+      - "reg add"
+      - "reg.exe add"
+      - "new-itemproperty"
+      - "set-itemproperty"
+      - "add-itemproperty"
+  condition: selection_run and selection_cmd

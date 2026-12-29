@@ -1,0 +1,18 @@
+id: kawal-lolbin-regsvr32
+title: Regsvr32 memuat skriplet dari URL (Squiblydoo)
+description: Regsvr32 dijalankan dengan URL atau scrobj.dll untuk mengeksekusi skrip dari jarak jauh.
+severity: high
+mitre: T1218.010
+tactic: Defense Evasion
+tags: [regsvr32, lolbin]
+logsource:
+  event_type: process_start
+detection:
+  selection:
+    process.name: regsvr32.exe
+    process.cmdline|contains:
+      - "http://"
+      - "https://"
+      - "scrobj.dll"
+      - "/i:http"
+  condition: selection

@@ -1,0 +1,20 @@
+id: kawal-lolbin-mshta
+title: MSHTA menjalankan konten dari URL atau lokasi tak biasa
+description: mshta.exe memuat HTA dari internet atau folder sementara/publik, teknik eksekusi klasik (LOLBin).
+severity: high
+mitre: T1218.005
+tactic: Defense Evasion
+tags: [mshta, lolbin]
+logsource:
+  event_type: process_start
+detection:
+  selection:
+    process.name: mshta.exe
+    process.cmdline|contains:
+      - "http://"
+      - "https://"
+      - "javascript:"
+      - "vbscript:"
+      - "\\temp\\"
+      - "\\users\\public\\"
+  condition: selection

@@ -1,0 +1,29 @@
+id: kawal-recon-discovery
+title: Perintah pengintaian sistem (Discovery)
+description: Perintah seperti whoami, net user, atau systeminfo dijalankan lewat cmd/PowerShell. Sering muncul pada tahap pengintaian; skrip admin yang sah juga bisa memicunya.
+severity: low
+mitre: T1082
+tactic: Discovery
+tags: [discovery, recon]
+logsource:
+  event_type: process_start
+detection:
+  selection_tool:
+    process.name:
+      - whoami.exe
+      - nltest.exe
+      - dsquery.exe
+  selection_shell:
+    process.name:
+      - cmd.exe
+      - powershell.exe
+      - pwsh.exe
+    process.cmdline|contains:
+      - whoami
+      - net user
+      - net group
+      - net localgroup
+      - systeminfo
+      - nltest /dclist
+      - dsquery
+  condition: selection_tool or selection_shell

@@ -1,0 +1,33 @@
+id: kawal-office-spawn-shell
+title: Aplikasi Office menjalankan shell atau LOLBin
+description: Dokumen Office yang memicu cmd, PowerShell, WScript, MSHTA, atau LOLBin lain adalah indikasi kuat eksekusi makro/eksploit.
+severity: high
+mitre: T1204.002
+tactic: Execution
+tags: [office, macro, execution]
+logsource:
+  event_type: process_start
+detection:
+  selection_parent:
+    process.parent.name:
+      - winword.exe
+      - excel.exe
+      - powerpnt.exe
+      - outlook.exe
+      - msaccess.exe
+      - onenote.exe
+      - mspub.exe
+      - visio.exe
+  selection_child:
+    process.name:
+      - cmd.exe
+      - powershell.exe
+      - pwsh.exe
+      - wscript.exe
+      - cscript.exe
+      - mshta.exe
+      - rundll32.exe
+      - regsvr32.exe
+      - certutil.exe
+      - bitsadmin.exe
+  condition: selection_parent and selection_child

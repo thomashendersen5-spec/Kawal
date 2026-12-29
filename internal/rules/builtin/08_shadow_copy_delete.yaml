@@ -1,0 +1,28 @@
+id: kawal-shadow-copy-delete
+title: Upaya menghapus shadow copy atau mematikan pemulihan sistem
+description: Perintah yang biasa dipakai ransomware untuk menghapus cadangan/shadow copy terdeteksi (Impact / Inhibit System Recovery).
+severity: critical
+mitre: T1490
+tactic: Impact
+tags: [ransomware, impact, backup]
+logsource:
+  event_type: process_start
+detection:
+  selection_cmd:
+    process.cmdline|contains:
+      - "delete shadows"
+      - "shadowcopy delete"
+      - "delete catalog"
+      - "delete systemstatebackup"
+      - "recoveryenabled no"
+      - "resize shadowstorage"
+  selection_tool:
+    process.name:
+      - vssadmin.exe
+      - wmic.exe
+      - wbadmin.exe
+      - bcdedit.exe
+      - powershell.exe
+      - pwsh.exe
+      - cmd.exe
+  condition: selection_cmd and selection_tool

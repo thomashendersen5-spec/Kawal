@@ -1,0 +1,34 @@
+# Contoh aturan kustom Kawal.
+#
+# Simpan berkas ini di folder aturan kustom (default: %LOCALAPPDATA%\Kawal\rules)
+# lalu klik "Muat ulang aturan" di dasbor atau panggil:
+#   POST http://127.0.0.1:8787/api/rules/reload
+#
+# Aturan dengan id yang sama dengan aturan bawaan akan MENIMPA aturan bawaan.
+# Uji dulu tanpa menjalankan server:
+#   kawal rules check examples\rules
+
+id: contoh-curl-ke-ip-langsung
+title: Curl atau Wget dijalankan ke alamat IP langsung
+description: >-
+  Alat unduh command line yang menyasar alamat IP langsung (bukan nama domain)
+  sering dipakai untuk mengambil payload dari server sementara. Aturan ini
+  hanya contoh; sesuaikan dengan lingkungan Anda.
+severity: medium
+mitre: T1105
+tactic: Command and Control
+tags: [contoh, lolbin, download]
+logsource:
+  event_type: process_start
+detection:
+  selection_tool:
+    process.name:
+      - curl.exe
+      - wget.exe
+  selection_target:
+    process.cmdline|re: 'https?://\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}'
+  filter_loopback:
+    process.cmdline|contains:
+      - 'http://127.0.0.1'
+      - 'http://localhost'
+  condition: selection_tool and selection_target and not filter_loopback
