@@ -503,4 +503,4 @@ Kawal/
 
 ## Lisensi
 
-[MIT](LICENSE) © 2026 Thomas. Kontribusi, koreksi, dan ide perbaikan sangat diterima — silakan buka _issue_ atau _pull request_.
+[MIT](LICENSE) © 2026 Thomas Hendersen (CodeX). Kontribusi, koreksi, dan ide perbaikan sangat diterima — silakan buka _issue_ atau _pull request_.
